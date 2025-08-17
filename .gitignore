@@ -1,0 +1,16 @@
+# Maven
+/target/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Logs
+*.log
+
+# Operating System
+.DS_Store
+
+# Frontend dependencies
+node_modules/

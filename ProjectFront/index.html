@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profit Monitor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .dropdown-list {
+      max-height: 150px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 font-sans">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-4 shadow-lg">
+    <h1 class="text-center text-3xl font-bold">Profit Monitor</h1>
+  </header>
+
+  <!-- Navigation -->
+  <nav class="flex justify-center gap-6 bg-white shadow-md py-3">
+    <button onclick="showPage('addSale')" class="px-4 py-2 rounded-lg bg-indigo-500 text-white hover:bg-indigo-600">Add Sale</button>
+    <button onclick="showPage('profits')" class="px-4 py-2 rounded-lg bg-indigo-500 text-white hover:bg-indigo-600">Profits</button>
+    <button onclick="showPage('addProducts')" class="px-4 py-2 rounded-lg bg-indigo-500 text-white hover:bg-indigo-600">Add Products</button>
+  </nav>
+
+  <!-- Pages Container -->
+  <div class="max-w-4xl mx-auto p-6">
+
+    <!-- Add Sale Page -->
+    <div id="addSale" class="page">
+      <h2 class="text-2xl font-semibold mb-4">Add Sale</h2>
+
+      <!-- Searchable Product Dropdown -->
+      <div class="mb-4">
+        <label class="block mb-2 font-medium">Search Product</label>
+        <input type="text" id="productSearch" placeholder="Type to search..." 
+               class="border p-2 rounded w-full" onkeyup="filterProducts()" />
+        <ul id="productList" class="border rounded mt-1 bg-white dropdown-list hidden">
+          <!-- Product items added by JS -->
+        </ul>
+      </div>
+
+      <!-- Selling Price -->
+      <div class="mb-4">
+        <label class="block mb-2 font-medium">Selling Price</label>
+        <input type="number" id="sellingPrice" placeholder="Enter selling price" 
+               class="border p-2 rounded w-full" />
+      </div>
+
+      <button onclick="submitSale()" 
+              class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">Submit Sale</button>
+    </div>
+
+    <!-- Profits Page -->
+    <div id="profits" class="page hidden">
+      <h2 class="text-2xl font-semibold mb-4">Profits</h2>
+      <div class="bg-white p-4 rounded shadow mb-4">
+        <p class="text-lg font-medium">Total Profit of the Day: <span id="totalProfitDay">₹0</span></p>
+      </div>
+      <div class="bg-white p-4 rounded shadow mb-4">
+        <p class="text-lg font-medium">Past Days Profit (Last 3 Days):</p>
+        <ul id="pastDaysProfit" class="list-disc pl-6">
+          <li>Day 1: ₹0</li>
+          <li>Day 2: ₹0</li>
+          <li>Day 3: ₹0</li>
+        </ul>
+      </div>
+      <div class="bg-white p-4 rounded shadow">
+        <p class="text-lg font-medium">Profit of the Month: <span id="profitMonth">₹0</span></p>
+      </div>
+    </div>
+
+    <!-- Add Products Page -->
+    <div id="addProducts" class="page hidden">
+      <h2 class="text-2xl font-semibold mb-4">Add Products</h2>
+      <div class="mb-4">
+        <label class="block mb-2 font-medium">Product Name</label>
+        <input type="text" id="productName" placeholder="Enter product name" 
+               class="border p-2 rounded w-full" />
+      </div>
+      <div class="mb-4">
+        <label class="block mb-2 font-medium">Cost Price</label>
+        <input type="number" id="costPrice" placeholder="Enter cost price" 
+               class="border p-2 rounded w-full" />
+      </div>
+      <button onclick="addProduct()" 
+              class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">Save Product</button>
+
+      <!-- Saved Products List -->
+      <h3 class="text-xl font-semibold mt-6 mb-2">Saved Products</h3>
+      <ul id="savedProducts" class="list-disc pl-6 bg-white p-4 rounded shadow">
+        <!-- Added by JS -->
+      </ul>
+    </div>
+
+  </div>
+
+  <script>
+    let products = [];
+    let selectedProduct = null;
+
+    // API URLs based on your backend
+    const PRODUCT_API_URL = 'http://localhost:8080/products';
+    const SALE_API_URL = 'http://localhost:8080/sales'; // Assuming your SaleController is mapped to /sales
+    const PROFIT_API_URL = 'http://localhost:8080/api/profit'; // Your ProfitController is mapped to /api/profit
+
+    // Page Navigation
+    function showPage(pageId) {
+        document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+        document.getElementById(pageId).classList.remove('hidden');
+        if (pageId === 'profits') {
+            fetchProfitData();
+        } else if (pageId === 'addSale' || pageId === 'addProducts') {
+            fetchProducts();
+        }
+    }
+
+    // --- Product Management ---
+    async function fetchProducts() {
+        try {
+            const response = await fetch(PRODUCT_API_URL);
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            products = await response.json();
+            renderProductsList();
+        } catch (error) {
+            console.error('Error fetching products:', error);
+            alert('Failed to fetch products. Check if the backend is running.');
+        }
+    }
+
+    function renderProductsList() {
+        const list = document.getElementById('savedProducts');
+        list.innerHTML = '';
+        products.forEach(p => {
+            const li = document.createElement('li');
+            li.textContent = `${p.name} - ₹${p.costPrice}`;
+            list.appendChild(li);
+        });
+    }
+
+    function filterProducts() {
+        const input = document.getElementById('productSearch').value.toLowerCase();
+        const list = document.getElementById('productList');
+        list.innerHTML = '';
+        const filtered = products.filter(p => p.name.toLowerCase().includes(input));
+        
+        if (filtered.length > 0 && input.length > 0) {
+            list.classList.remove('hidden');
+            filtered.forEach(prod => {
+                const li = document.createElement('li');
+                li.textContent = prod.name;
+                li.className = "px-4 py-2 hover:bg-gray-100 cursor-pointer";
+                li.onclick = () => {
+                    document.getElementById('productSearch').value = prod.name;
+                    selectedProduct = prod;
+                    list.classList.add('hidden');
+                };
+                list.appendChild(li);
+            });
+        } else {
+            list.classList.add('hidden');
+        }
+    }
+
+    async function addProduct() {
+        const name = document.getElementById('productName').value;
+        const costPrice = parseFloat(document.getElementById('costPrice').value);
+        
+        if (!name || isNaN(costPrice)) {
+            alert("Enter a valid product name and cost price.");
+            return;
+        }
+
+        try {
+            const response = await fetch(PRODUCT_API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ name, costPrice })
+            });
+            
+            if (!response.ok) {
+                throw new Error('Failed to add product');
+            }
+
+            alert("Product added successfully!");
+            document.getElementById('productName').value = '';
+            document.getElementById('costPrice').value = '';
+            fetchProducts();
+        } catch (error) {
+            console.error('Error adding product:', error);
+            alert("Failed to add product. Please check the backend.");
+        }
+    }
+
+    // --- Sale Management ---
+    async function submitSale() {
+        if (!selectedProduct) {
+            alert("Please select a product from the list.");
+            return;
+        }
+
+        const sellingPrice = parseFloat(document.getElementById('sellingPrice').value);
+        if (isNaN(sellingPrice)) {
+            alert("Please enter a valid selling price.");
+            return;
+        }
+        
+        const saleData = {
+            productId: selectedProduct.id,
+            sellingPrice: sellingPrice
+        };
+
+        try {
+            const response = await fetch(SALE_API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(saleData)
+            });
+            
+            if (!response.ok) {
+                throw new Error('Failed to add sale');
+            }
+
+            alert("Sale submitted successfully!");
+            document.getElementById('productSearch').value = '';
+            document.getElementById('sellingPrice').value = '';
+            selectedProduct = null;
+        } catch (error) {
+            console.error('Error submitting sale:', error);
+            alert("Failed to submit sale. Please check the backend.");
+        }
+    }
+
+    // --- Profit Management ---
+    async function fetchProfitData() {
+        try {
+            const [todayRes, last3DaysRes, monthRes] = await Promise.all([
+                fetch(`${PROFIT_API_URL}/today`),
+                fetch(`${PROFIT_API_URL}/last-3-days`),
+                fetch(`${PROFIT_API_URL}/this-month`)
+            ]);
+
+            const todayProfit = await todayRes.json();
+            const last3DaysProfit = await last3DaysRes.json();
+            const monthProfit = await monthRes.json();
+
+            document.getElementById('totalProfitDay').textContent = `₹${todayProfit.toFixed(2)}`;
+            document.getElementById('pastDaysProfit').innerHTML = `
+                <li>Last 3 Days Total: ₹${last3DaysProfit.toFixed(2)}</li>
+            `;
+            document.getElementById('profitMonth').textContent = `₹${monthProfit.toFixed(2)}`;
+
+        } catch (error) {
+            console.error('Error fetching profit data:', error);
+            alert("Failed to fetch profit data. Please check the backend.");
+            document.getElementById('totalProfitDay').textContent = '₹0';
+            document.getElementById('pastDaysProfit').innerHTML = '<li>Error fetching data</li>';
+            document.getElementById('profitMonth').textContent = '₹0';
+        }
+    }
+
+    // Initial fetch to populate product list
+    showPage('addSale');
+</script>
+</body>
+</html>
